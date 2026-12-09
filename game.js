@@ -105,9 +105,14 @@ class PlatformAdventure extends Phaser.Scene {
     this.restartLabel = null;
     this.endingText = null;
     this.developerLabel = null;
-    this.shootButton = null;
+    this.touchButtons = [];
     this.pauseButton = null;
     this.touchShootHeld = false;
+    this.touchControlPointers = {
+      left: new Set(),
+      right: new Set(),
+      shoot: new Set()
+    };
     this.screenObjects = [];
     this.screenTimer = null;
     this.typingTimer = null;
@@ -205,17 +210,15 @@ class PlatformAdventure extends Phaser.Scene {
     this.cursors = this.input.keyboard.createCursorKeys();
     this.jumpKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE);
     this.shootKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.X);
-    this.createTouchShootButton();
+    this.input.on("pointerup", this.releaseTouchControl, this);
+    this.input.on("pointerupoutside", this.releaseTouchControl, this);
+    this.createTouchControls();
     this.createPauseButton();
 
     this.level = 0;
     this.loadLevel(1);
     this.scale.off("resize", this.layoutWorld, this);
     this.scale.on("resize", this.layoutWorld, this);
-    this.input.off("pointerup", this.releaseTouchShoot, this);
-    this.input.off("pointerupoutside", this.releaseTouchShoot, this);
-    this.input.on("pointerup", this.releaseTouchShoot, this);
-    this.input.on("pointerupoutside", this.releaseTouchShoot, this);
     this.pauseButton.setVisible(false);
     this.physics.world.pause();
     this.showSplash();
@@ -791,6 +794,9 @@ class PlatformAdventure extends Phaser.Scene {
     this.movingSurfaces = [];
     this.isTransitioning = false;
     this.isInvulnerable = false;
+    Object.keys(this.touchControlPointers).forEach((control) => {
+      this.touchControlPointers[control].clear();
+    });
     this.touchShootHeld = false;
     this.ali.setAlpha(1);
     this.checkpointActivated = false;
@@ -1007,31 +1013,60 @@ class PlatformAdventure extends Phaser.Scene {
     this.layoutSpikes();
   }
 
-  createTouchShootButton() {
-    if (!this.sys.game.device.input.touch) {
+  createTouchControls() {
+    const hasTouchInput = this.sys.game.device.input.touch ||
+      (typeof navigator !== "undefined" && navigator.maxTouchPoints > 0);
+    if (!hasTouchInput) {
       return;
     }
 
-    this.shootButton = this.add.container(0, 0).setDepth(20);
-    const background = this.add.rectangle(0, 0, 116, 54, 0x17324d, 0.85)
-      .setInteractive({ useHandCursor: true });
-    const label = this.add.text(0, 0, "SHOOT", {
-      fontFamily: "Arial, sans-serif",
-      fontSize: "19px",
-      fontStyle: "bold",
-      color: "#ffffff"
-    }).setOrigin(0.5);
-    this.shootButton.add([background, label]);
-    background.on("pointerdown", this.pressTouchShoot, this);
+    const controls = [
+      { control: "left", label: "LEFT", x: 70 },
+      { control: "right", label: "RIGHT", x: 190 },
+      { control: "jump", label: "JUMP", x: 770 },
+      { control: "shoot", label: "SHOOT", x: 890 }
+    ];
+    this.touchButtons = controls.map(({ control, label }) => {
+      const button = this.add.container(0, 0).setDepth(30);
+      const background = this.add.rectangle(0, 0, 112, 88, 0x17324d, 0.55)
+        .setInteractive({ useHandCursor: true });
+      const text = this.add.text(0, 0, label, {
+        fontFamily: "Arial, sans-serif",
+        fontSize: "18px",
+        fontStyle: "bold",
+        color: "#ffffff"
+      }).setOrigin(0.5);
+      button.add([background, text]);
+      background.on("pointerdown", (pointer) => this.pressTouchControl(control, pointer));
+      return { control, object: button };
+    });
   }
 
-  pressTouchShoot() {
-    this.touchShootHeld = true;
-    this.shoot();
+  pressTouchControl(control, pointer) {
+    if (this.screenState !== "playing" || this.isGameOver) {
+      return;
+    }
+
+    if (control === "jump") {
+      const onGround = this.player.body.blocked.down || this.player.body.touching.down;
+      if (onGround) {
+        this.player.body.setVelocityY(-520);
+      }
+      return;
+    }
+
+    this.touchControlPointers[control].add(pointer.id);
+    if (control === "shoot") {
+      this.touchShootHeld = true;
+      this.shoot();
+    }
   }
 
-  releaseTouchShoot() {
-    this.touchShootHeld = false;
+  releaseTouchControl(pointer) {
+    Object.keys(this.touchControlPointers).forEach((control) => {
+      this.touchControlPointers[control].delete(pointer.id);
+    });
+    this.touchShootHeld = this.touchControlPointers.shoot.size > 0;
   }
 
   handleBulletHit(bullet, enemyBody) {
@@ -1492,13 +1527,14 @@ class PlatformAdventure extends Phaser.Scene {
     this.levelLabel.setPosition(width / 2, 16);
     this.scoreLabel.setPosition(width - 20, 16);
     this.messageLabel.setPosition(width / 2, this.levelDefinition.boss ? 106 : 47);
-    if (this.shootButton) {
-      this.shootButton.setPosition(width - 78, height - 58);
-    }
+    this.touchButtons.forEach(({ control, object }) => {
+      const positions = { left: 70, right: 190, jump: width - 190, shoot: width - 70 };
+      object.setPosition(positions[control], height - 66);
+    });
     this.pauseButton.setPosition(width - 55, 58);
-    const subtitleReserved = this.shootButton ? 150 : 32;
+    const subtitleReserved = this.touchButtons.length ? 500 : 32;
     const subtitleWidth = Math.max(260, width - subtitleReserved);
-    const subtitleX = width / 2 - (this.shootButton ? subtitleReserved / 2 : 0);
+    const subtitleX = width / 2;
     this.levelSubtitlePanel.setPosition(subtitleX, height - 35);
     this.levelSubtitlePanel.setSize(subtitleWidth, 58);
     this.levelSubtitle.setPosition(subtitleX, height - 35);
@@ -1520,11 +1556,11 @@ class PlatformAdventure extends Phaser.Scene {
     }
     this.gameplayTime += delta;
 
-    if (this.cursors.left.isDown) {
+    if (this.cursors.left.isDown || this.touchControlPointers.left.size > 0) {
       this.player.body.setVelocityX(-230);
       this.facing = -1;
       this.ali.setScale(-1, 1);
-    } else if (this.cursors.right.isDown) {
+    } else if (this.cursors.right.isDown || this.touchControlPointers.right.size > 0) {
       this.player.body.setVelocityX(230);
       this.facing = 1;
       this.ali.setScale(1, 1);
@@ -1598,9 +1634,13 @@ const config = {
   parent: "game",
   backgroundColor: "#87ceeb",
   scale: {
-    mode: Phaser.Scale.RESIZE,
+    mode: Phaser.Scale.FIT,
+    autoCenter: Phaser.Scale.CENTER_BOTH,
     width: 960,
     height: 540
+  },
+  input: {
+    activePointers: 4
   },
   physics: {
     default: "arcade",

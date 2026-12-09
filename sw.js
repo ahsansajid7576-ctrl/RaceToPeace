@@ -1,4 +1,4 @@
-const CACHE_NAME = "race-to-peace-v1";
+const CACHE_NAME = "race-to-peace-v3";
 const APP_ASSETS = [
   "./",
   "./index.html",
