@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#102a43">
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="style.css">
+  <title>Ali's Platform Adventure</title>
+</head>
+<body>
+  <main id="game" aria-label="Ali's platform game"></main>
+  <script>
+    if ("serviceWorker" in navigator && location.protocol !== "file:") {
+      navigator.serviceWorker.register("./sw.js")
+        .catch((error) => console.error("Service worker registration failed:", error));
+    }
+
+    function loadGame() {
+      const gameScript = document.createElement("script");
+      gameScript.src = "game.js";
+      gameScript.onerror = () => console.error("Could not load game.js.");
+      document.body.appendChild(gameScript);
+    }
+
+    const phaserScript = document.createElement("script");
+    phaserScript.src = "https://cdn.jsdelivr.net/npm/phaser@3.80.1/dist/phaser.min.js";
+    phaserScript.onload = loadGame;
+    phaserScript.onerror = () => {
+      const localPhaser = document.createElement("script");
+      localPhaser.src = "phaser.min.js";
+      localPhaser.onload = loadGame;
+      localPhaser.onerror = () => console.error("Could not load Phaser from the CDN or local cache.");
+      document.head.appendChild(localPhaser);
+    };
+    document.head.appendChild(phaserScript);
+  </script>
+</body>
+</html>

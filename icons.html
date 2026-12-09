@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#102a43">
+  <title>Race to Peace icons</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      min-height: 100vh;
+      margin: 0;
+      display: grid;
+      place-items: center;
+      background: #102a43;
+      color: #ffffff;
+      font-family: Arial, sans-serif;
+    }
+
+    main {
+      width: min(100% - 32px, 420px);
+      padding: 28px;
+      text-align: center;
+      background: #173a59;
+      border-radius: 16px;
+    }
+
+    canvas {
+      display: block;
+      width: min(100%, 256px);
+      height: auto;
+      margin: 0 auto 20px;
+      border-radius: 12px;
+    }
+
+    button {
+      padding: 14px 20px;
+      border: 0;
+      border-radius: 8px;
+      background: #e53935;
+      color: #ffffff;
+      font: bold 16px Arial, sans-serif;
+      cursor: pointer;
+    }
+
+    button:focus-visible {
+      outline: 3px solid #ffffff;
+      outline-offset: 3px;
+    }
+
+    #status {
+      min-height: 1.4em;
+      margin: 16px 0 0;
+      color: #d7e5f0;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Race to Peace icons</h1>
+    <canvas id="preview" width="256" height="256" aria-label="Damaged white flag logo preview"></canvas>
+    <button id="download" type="button">Download both PNG icons</button>
+    <p id="status" role="status" aria-live="polite"></p>
+  </main>
+  <script>
+    const darkBlue = "#0b1f33";
+
+    function drawPolygon(context, size, points, color) {
+      context.fillStyle = color;
+      context.beginPath();
+      points.forEach(([x, y], index) => {
+        const px = x * size;
+        const py = y * size;
+        if (index === 0) {
+          context.moveTo(px, py);
+        } else {
+          context.lineTo(px, py);
+        }
+      });
+      context.closePath();
+      context.fill();
+    }
+
+    function drawLogo(context, size) {
+      context.clearRect(0, 0, size, size);
+      context.fillStyle = darkBlue;
+      context.fillRect(0, 0, size, size);
+
+      context.lineCap = "round";
+      context.strokeStyle = "#cbd6df";
+      context.lineWidth = size * 0.045;
+      context.beginPath();
+      context.moveTo(size * 0.29, size * 0.16);
+      context.lineTo(size * 0.29, size * 0.82);
+      context.stroke();
+      context.lineWidth = size * 0.035;
+      context.beginPath();
+      context.moveTo(size * 0.22, size * 0.82);
+      context.lineTo(size * 0.36, size * 0.82);
+      context.stroke();
+      context.fillStyle = "#e4ebf0";
+      context.beginPath();
+      context.arc(size * 0.29, size * 0.15, size * 0.04, 0, Math.PI * 2);
+      context.fill();
+
+      drawPolygon(context, size, [
+        [0.30, 0.20], [0.47, 0.19], [0.54, 0.22], [0.62, 0.19],
+        [0.80, 0.21], [0.77, 0.28], [0.84, 0.31], [0.77, 0.36],
+        [0.81, 0.41], [0.75, 0.45], [0.79, 0.50], [0.71, 0.56],
+        [0.66, 0.51], [0.61, 0.57], [0.56, 0.52], [0.51, 0.57],
+        [0.46, 0.52], [0.41, 0.56], [0.36, 0.51], [0.30, 0.54]
+      ], "#f6f7f4");
+      drawPolygon(context, size, [
+        [0.53, 0.25], [0.60, 0.28], [0.57, 0.32],
+        [0.62, 0.37], [0.55, 0.36], [0.51, 0.31]
+      ], darkBlue);
+      drawPolygon(context, size, [
+        [0.69, 0.40], [0.74, 0.42], [0.70, 0.46]
+      ], darkBlue);
+
+      context.strokeStyle = "#b9c3cb";
+      context.lineWidth = size * 0.012;
+      context.beginPath();
+      context.moveTo(size * 0.37, size * 0.29);
+      context.lineTo(size * 0.48, size * 0.32);
+      context.lineTo(size * 0.45, size * 0.39);
+      context.moveTo(size * 0.59, size * 0.47);
+      context.lineTo(size * 0.66, size * 0.43);
+      context.stroke();
+    }
+
+    const preview = document.querySelector("#preview");
+    const status = document.querySelector("#status");
+    drawLogo(preview.getContext("2d"), preview.width);
+
+    document.querySelector("#download").addEventListener("click", () => {
+      status.textContent = "Preparing icons...";
+      try {
+        for (const size of [192, 512]) {
+          const icon = document.createElement("canvas");
+          icon.width = size;
+          icon.height = size;
+          drawLogo(icon.getContext("2d"), size);
+          const link = document.createElement("a");
+          link.href = icon.toDataURL("image/png");
+          link.download = `icon-${size}.png`;
+          link.click();
+        }
+        status.textContent = "Downloaded icon-192.png and icon-512.png.";
+      } catch (error) {
+        status.textContent = error.message;
+        console.error("Icon download failed:", error);
+      }
+    });
+  </script>
+</body>
+</html>
